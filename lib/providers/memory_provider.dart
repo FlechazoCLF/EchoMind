@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/memory_card.dart';
-import '../core/storage/memory_storage_service.dart';
-import '../core/markdown/markdown_builder.dart';
+import '../core/storage/universal_memory_storage_service.dart';
 import '../core/services/ebbinghaus_service.dart';
 import 'package:uuid/uuid.dart';
-import 'package:flutter/foundation.dart';  // 添加这一行
+import 'package:flutter/foundation.dart';
 
 final memoryProvider = StateNotifierProvider<MemoryNotifier, List<MemoryCard>>((ref) => MemoryNotifier());
 
@@ -13,14 +12,43 @@ class MemoryNotifier extends StateNotifier<List<MemoryCard>> {
     loadMemories();
   }
 
-  final MemoryStorageService _storageService = MemoryStorageService();
+  final UniversalMemoryStorageService _storageService = UniversalMemoryStorageService();
 
   Future<void> loadMemories() async {
-    final indexData = await _storageService.loadIndex();
-    final loadedMemories = indexData
-        .map((item) => MemoryCard.fromJson(item))
-        .where((card) => card.nextReview.isBefore(DateTime.now().add(Duration(days: 1))))
-        .toList(); // 只加载今天及以前需要复习的记忆
+    final loadedMemories = await _storageService.loadMemoriesForReview();
+    state = loadedMemories;
+  }
+
+  Future<void> loadAllMemories() async {
+    final loadedMemories = await _storageService.loadAllMemories();
+    state = loadedMemories;
+  }
+
+  Future<void> loadMemoriesByFilter(String filter) async {
+    final allMemories = await _storageService.loadAllMemories();
+    List<MemoryCard> loadedMemories = [];
+    
+    for (var card in allMemories) {
+      bool includeCard = false;
+      
+      switch(filter) {
+        case 'all':
+          includeCard = true;
+          break;
+        case 'due':
+          includeCard = card.nextReview.isBefore(DateTime.now());
+          break;
+        case 'upcoming':
+          includeCard = !card.nextReview.isBefore(DateTime.now());
+          break;
+        default:
+          includeCard = card.nextReview.isBefore(DateTime.now().add(Duration(days: 1)));
+      }
+      
+      if(includeCard) {
+        loadedMemories.add(card);
+      }
+    }
     
     state = loadedMemories;
   }
@@ -48,57 +76,39 @@ class MemoryNotifier extends StateNotifier<List<MemoryCard>> {
       createdAt: now,
     );
 
-    // 生成并保存Markdown文件
-    final markdownContent = buildMarkdown(
-      id: id,
-      title: title,
-      content: content,
-      category: category,
-      tags: tags,
-      importance: importance,
-      mastery: 0,
-      nextReview: nextReview,
-      createdAt: now,
-    );
-    
-    await _storageService.saveMarkdown('$id.md', markdownContent);
-
-    // 更新索引
-    final indexData = await _storageService.loadIndex();
-    indexData.add(memoryCard.toJson());
-    await _storageService.saveIndex(List.from(indexData));
+    // 保存记忆
+    await _storageService.saveMemory(memoryCard);
 
     // 更新状态
     state = [...state, memoryCard];
   }
 
   Future<void> markAsReviewed(String id, int mastery) async {
-    final indexData = await _storageService.loadIndex();
-    final index = indexData.indexWhere((item) => item['id'] == id);
-    
-    if (index != -1) {
+    // 获取现有的记忆卡片
+    final existingCard = await _storageService.getMemoryById(id);
+    if (existingCard != null) {
       final now = DateTime.now();
       final nextReview = EbbinghausService.calculateNextReview(now);
       
-      indexData[index]['mastery'] = mastery;
-      indexData[index]['nextReview'] = nextReview.toIso8601String();
+      final updatedCard = MemoryCard(
+        id: existingCard.id,
+        title: existingCard.title,
+        content: existingCard.content,
+        category: existingCard.category,
+        tags: existingCard.tags,
+        importance: existingCard.importance,
+        mastery: mastery,
+        nextReview: nextReview,
+        createdAt: existingCard.createdAt,
+      );
       
-      await _storageService.saveIndex(List.from(indexData));
+      // 更新存储
+      await _storageService.updateMemory(updatedCard);
       
-      // 更新状态中的对应记忆卡
+      // 更新状态
       final newState = state.map((card) {
         if (card.id == id) {
-          return MemoryCard(
-            id: card.id,
-            title: card.title,
-            content: card.content,
-            category: card.category,
-            tags: card.tags,
-            importance: card.importance,
-            mastery: mastery,
-            nextReview: nextReview,
-            createdAt: card.createdAt,
-          );
+          return updatedCard;
         }
         return card;
       }).toList();

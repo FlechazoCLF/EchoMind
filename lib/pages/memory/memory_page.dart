@@ -5,104 +5,155 @@ import '../../providers/memory_provider.dart';
 import '../../models/memory_card.dart';
 import 'package:intl/intl.dart';
 
-class MemoryPage extends ConsumerWidget {
+class MemoryPage extends ConsumerStatefulWidget {
   const MemoryPage({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConsumerStatefulWidget> createState() => _MemoryPageState();
+}
+
+class _MemoryPageState extends ConsumerState<MemoryPage> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // 加载所有记忆
+    ref.read(memoryProvider.notifier).loadAllMemories();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 当widget重新构建时，也重新加载数据
+    ref.read(memoryProvider.notifier).loadAllMemories();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final memories = ref.watch(memoryProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('记忆库'),
-      ),
-      body: Padding(
-        padding: EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '我的记忆',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: 16),
-            
-            // 统计信息
-            Container(
-              padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildStatCard(
-                    '总记忆',
-                    memories.length.toString(),
-                    Icons.book,
-                    Colors.blue,
-                  ),
-                  _buildStatCard(
-                    '待复习',
-                    memories.where((m) => m.nextReview.isBefore(DateTime.now())).length.toString(),
-                    Icons.schedule,
-                    Colors.orange,
-                  ),
-                  _buildStatCard(
-                    '已掌握',
-                    memories.where((m) => m.mastery >= 80).length.toString(),
-                    Icons.check_circle,
-                    Colors.green,
-                  ),
-                ],
-              ),
-            ),
-            
-            SizedBox(height: 16),
-            
-            // 记忆列表
-            Expanded(
-              child: memories.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.book_outlined,
-                          size: 80,
-                          color: Colors.grey[300],
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          '暂无记忆卡片',
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          '点击右下角按钮添加第一个记忆',
-                          style: TextStyle(
-                            color: Colors.grey[500],
-                          ),
-                        ),
-                      ],
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 自定义标题
+              Container(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '记忆库',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  )
-                : ListView.builder(
-                    itemCount: memories.length,
-                    itemBuilder: (context, index) {
-                      final memory = memories[index];
-                      return _buildMemoryCard(context, memory);
-                    },
-                  ),
-            ),
-          ],
+                    IconButton(
+                      icon: Icon(Icons.search),
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '我的记忆',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              SizedBox(height: 16),
+              
+              // 统计信息
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildStatCard(
+                      '总记忆',
+                      memories.length.toString(),
+                      Icons.book,
+                      Colors.blue,
+                    ),
+                    _buildStatCard(
+                      '待复习',
+                      memories.where((m) => m.nextReview.isBefore(DateTime.now())).length.toString(),
+                      Icons.schedule,
+                      Colors.orange,
+                    ),
+                    _buildStatCard(
+                      '已掌握',
+                      memories.where((m) => m.mastery >= 80).length.toString(),
+                      Icons.check_circle,
+                      Colors.green,
+                    ),
+                  ],
+                ),
+              ),
+              
+              SizedBox(height: 16),
+              
+              // 记忆列表
+              Expanded(
+                child: memories.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.book_outlined,
+                            size: 80,
+                            color: Colors.grey[300],
+                          ),
+                          SizedBox(height: 16),
+                          Text(
+                            '暂无记忆卡片',
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            '点击右下角按钮添加第一个记忆',
+                            style: TextStyle(
+                              color: Colors.grey[500],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () async {
+                        // 下拉刷新时重新加载数据
+                        ref.read(memoryProvider.notifier).loadAllMemories();
+                      },
+                      child: ListView.builder(
+                        itemCount: memories.length,
+                        itemBuilder: (context, index) {
+                          final memory = memories[index];
+                          return _buildMemoryCard(context, memory);
+                        },
+                      ),
+                    ),
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
@@ -113,6 +164,14 @@ class MemoryPage extends ConsumerWidget {
         backgroundColor: Colors.blue,
       ),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // 当应用从前台恢复时，重新加载数据
+      ref.read(memoryProvider.notifier).loadAllMemories();
+    }
   }
 
   Widget _buildStatCard(String title, String value, IconData icon, Color color) {
