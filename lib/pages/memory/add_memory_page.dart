@@ -1,31 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../providers/memory_provider.dart';
 
 class AddMemoryPage extends ConsumerStatefulWidget {
-  const AddMemoryPage({Key? key}) : super(key: key);
+  const AddMemoryPage({super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => _AddMemoryPageState();
+  ConsumerState<AddMemoryPage> createState() => _AddMemoryPageState();
 }
 
 class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();
+  final _summaryController = TextEditingController();
   final _tagController = TextEditingController();
-  
+
+  final _categories = const ['技术', '工作', '生活', '英语', '健康', '其他'];
+  final _tags = <String>[];
   String _selectedCategory = '技术';
-  List<String> _tags = [];
   int _importance = 3;
-  
-  final List<String> _categories = ['技术', '生活', '语言', '健康', '其他'];
 
   @override
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
+    _summaryController.dispose();
     _tagController.dispose();
     super.dispose();
   }
@@ -33,192 +34,145 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('添加记忆'),
+        actions: [
+          TextButton(
+            onPressed: _saveMemory,
+            child: const Text('保存'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: Column(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              // 自定义标题栏
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    Text(
-                      '添加记忆',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        _saveMemory();
-                      },
-                      child: Text(
-                        '保存',
-                        style: TextStyle(color: Colors.blue),
-                      ),
-                    ),
-                  ],
+              TextFormField(
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: '标题',
+                  hintText: '例如：TCP 三次握手',
+                  prefixIcon: Icon(Icons.title),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return '请输入记忆标题';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _contentController,
+                decoration: const InputDecoration(
+                  labelText: '原始内容',
+                  hintText: '粘贴笔记、概念、问题或知识片段',
+                  alignLabelWithHint: true,
+                  prefixIcon: Icon(Icons.notes),
+                ),
+                minLines: 7,
+                maxLines: 12,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return '请输入记忆内容';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _summaryController,
+                decoration: const InputDecoration(
+                  labelText: '摘要（可选）',
+                  hintText: '用一句话概括这条记忆',
+                  prefixIcon: Icon(Icons.short_text),
                 ),
               ),
-              Expanded(
+              const SizedBox(height: 20),
+              const _FieldTitle('分类'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _categories.map((category) {
+                  return ChoiceChip(
+                    label: Text(category),
+                    selected: _selectedCategory == category,
+                    onSelected: (_) {
+                      setState(() => _selectedCategory = category);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 20),
+              const _FieldTitle('标签'),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _tagController,
+                      decoration: const InputDecoration(
+                        hintText: '输入后回车',
+                        prefixIcon: Icon(Icons.tag),
+                      ),
+                      onSubmitted: _addTag,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    onPressed: () => _addTag(_tagController.text),
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+              if (_tags.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _tags.map((tag) {
+                    return InputChip(
+                      label: Text(tag),
+                      onDeleted: () => setState(() => _tags.remove(tag)),
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: 20),
+              _FieldTitle('重要度：$_importance'),
+              Slider(
+                value: _importance.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                label: '$_importance',
+                onChanged: (value) => setState(() {
+                  _importance = value.round();
+                }),
+              ),
+              const SizedBox(height: 12),
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
                     children: [
-                      // 标题输入
-                      TextFormField(
-                        controller: _titleController,
-                        decoration: InputDecoration(
-                          labelText: '标题 *',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          hintText: '请输入记忆标题',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return '请输入标题';
-                          }
-                          return null;
-                        },
-                      ),
-                      
-                      SizedBox(height: 16),
-                      
-                      // 内容输入
-                      TextFormField(
-                        controller: _contentController,
-                        decoration: InputDecoration(
-                          labelText: '内容 *',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          hintText: '请输入记忆内容',
-                          alignLabelWithHint: true,
-                        ),
-                        maxLines: 8,
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return '请输入内容';
-                          }
-                          return null;
-                        },
-                      ),
-                      
-                      SizedBox(height: 16),
-                      
-                      // 分类选择
-                      Text('分类', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                      SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8.0,
-                        children: _categories.map((category) {
-                          return ChoiceChip(
-                            label: Text(category),
-                            selected: _selectedCategory == category,
-                            selectedColor: Colors.blue,
-                            onSelected: (selected) {
-                              setState(() {
-                                _selectedCategory = selected ? category : _selectedCategory;
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      
-                      SizedBox(height: 16),
-                      
-                      // 标签输入
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: TextField(
-                              controller: _tagController,
-                              decoration: InputDecoration(
-                                labelText: '添加标签',
-                                hintText: '输入标签后按回车',
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              onSubmitted: (value) {
-                                _addTag(value);
-                              },
-                            ),
-                          ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            flex: 1,
-                            child: ElevatedButton(
-                              onPressed: () {
-                                _addTag(_tagController.text);
-                              },
-                              child: Text('添加'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      
-                      SizedBox(height: 8),
-                      
-                      // 显示已添加的标签
-                      if (_tags.isNotEmpty)
-                        Wrap(
-                          spacing: 6,
-                          children: _tags.map((tag) {
-                            return InputChip(
-                              label: Text(tag),
-                              onDeleted: () {
-                                setState(() {
-                                  _tags.remove(tag);
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                      
-                      SizedBox(height: 16),
-                      
-                      // 重要级滑动条
-                      Text('重要级 ($_importance)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                      SizedBox(height: 8),
-                      Slider(
-                        value: _importance.toDouble(),
-                        min: 1,
-                        max: 5,
-                        divisions: 4,
-                        label: _importance.toString(),
-                        onChanged: (double value) {
-                          setState(() {
-                            _importance = value.round();
-                          });
-                        },
-                      ),
-                      
-                      SizedBox(height: 16),
-                      
-                      // 重要级说明
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          Text('一般', style: TextStyle(color: Colors.grey[600])),
-                          Text('较重要', style: TextStyle(color: Colors.grey[600])),
-                          Text('重要', style: TextStyle(color: Colors.grey[600])),
-                          Text('很重要', style: TextStyle(color: Colors.grey[600])),
-                          Text('非常重要', style: TextStyle(color: Colors.grey[600])),
-                        ],
+                      Icon(Icons.event_repeat, color: Colors.blue.shade700),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('保存后自动进入 1、3、7、15、30 天复习计划。'),
                       ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _saveMemory,
+                icon: const Icon(Icons.save),
+                label: const Text('加入记忆库'),
               ),
             ],
           ),
@@ -226,34 +180,48 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
       ),
     );
   }
-  
+
   void _addTag(String value) {
-    if (value.trim().isNotEmpty && !_tags.contains(value.trim())) {
-      setState(() {
-        _tags.add(value.trim());
-        _tagController.clear();
-      });
-    }
+    final tag = value.trim();
+    if (tag.isEmpty || _tags.contains(tag)) return;
+    setState(() {
+      _tags.add(tag);
+      _tagController.clear();
+    });
   }
-  
-  void _saveMemory() {
-    if (_formKey.currentState!.validate()) {
-      ref.read(memoryProvider.notifier).addMemory(
-        title: _titleController.text,
-        content: _contentController.text,
-        category: _selectedCategory,
-        tags: _tags,
-        importance: _importance,
-      );
-      
-      // 显示保存成功的提示
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('记忆已保存')),
-      );
-      
-      // 返回上一页并通知刷新
-      Navigator.of(context).pop(true);
-    }
+
+  Future<void> _saveMemory() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    await ref.read(memoryProvider.notifier).addMemory(
+          title: _titleController.text,
+          content: _contentController.text,
+          summary: _summaryController.text,
+          category: _selectedCategory,
+          tags: _tags,
+          importance: _importance,
+        );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('记忆已加入复习计划')),
+    );
+    Navigator.of(context).pop();
   }
 }
 
+class _FieldTitle extends StatelessWidget {
+  const _FieldTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+    );
+  }
+}

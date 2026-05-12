@@ -1,36 +1,29 @@
-import 'package:intl/intl.dart';
-
-class DateUtils {
-  /// 格式化相对时间
-  static String formatRelativeTime(DateTime dateTime) {
+class EchoDateUtils {
+  static String formatRelativeDay(DateTime dateTime) {
     final now = DateTime.now();
-    final difference = now.difference(dateTime);
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dateTime.year, dateTime.month, dateTime.day);
+    final diff = target.difference(today).inDays;
 
-    if (difference.inDays > 0) {
-      return '${difference.inDays}天前';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours}小时前';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes}分钟前';
-    } else {
-      return '刚刚';
-    }
+    if (diff == 0) return '今天';
+    if (diff == 1) return '明天';
+    if (diff == -1) return '昨天';
+    if (diff > 1) return '$diff 天后';
+    return '${diff.abs()} 天前';
   }
 
-  /// 判断是否是今天
   static bool isToday(DateTime dateTime) {
     final now = DateTime.now();
     return dateTime.year == now.year &&
-           dateTime.month == now.month &&
-           dateTime.day == now.day;
+        dateTime.month == now.month &&
+        dateTime.day == now.day;
   }
 
-  /// 判断是否是本周
   static bool isThisWeek(DateTime dateTime) {
     final now = DateTime.now();
-    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-    final endOfWeek = startOfWeek.add(Duration(days: 7));
-    
-    return dateTime.isAfter(startOfWeek) && dateTime.isBefore(endOfWeek);
+    final startOfWeek = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: now.weekday - 1));
+    final endOfWeek = startOfWeek.add(const Duration(days: 7));
+    return !dateTime.isBefore(startOfWeek) && dateTime.isBefore(endOfWeek);
   }
 }

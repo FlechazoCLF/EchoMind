@@ -1,266 +1,269 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/memory_provider.dart';
-import '../../models/memory_card.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-final homeMemoryProvider = Provider((ref) {
-  final allMemories = ref.watch(memoryProvider);
-  final now = DateTime.now();
-  return allMemories.where((card) => card.nextReview.isBefore(now.add(Duration(days: 1)))).toList();
-});
+import '../../providers/memory_provider.dart';
+import '../../widgets/cards/memory_card_widget.dart';
 
-class HomePage extends ConsumerStatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+class HomePage extends ConsumerWidget {
+  const HomePage({super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => _HomePageState();
-}
-
-class _HomePageState extends ConsumerState<HomePage> {
-  final ScrollController _scrollController = ScrollController();
-  double _maxHeaderHeightFactor = 0.7; // 最大高度占比70%
-  double _minHeaderHeightFactor = 0.3; // 最小高度占比30%
-  double _currentHeaderHeightFactor = 0.7; // 当前高度占比
-  double _maxScrollDistance = 300.0; // 最大滚动距离阈值
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    // 根据滚动距离动态调整头部高度
-    double scrollOffset = _scrollController.offset;
-    
-    // 计算新的头部高度因子
-    double heightReduction = (scrollOffset / _maxScrollDistance) * 
-                             (_maxHeaderHeightFactor - _minHeaderHeightFactor);
-    
-    double newHeightFactor = _maxHeaderHeightFactor - heightReduction;
-    
-    // 确保高度因子在最小和最大值之间
-    newHeightFactor = newHeightFactor.clamp(_minHeaderHeightFactor, _maxHeaderHeightFactor);
-    
-    if (_currentHeaderHeightFactor != newHeightFactor) {
-      setState(() {
-        _currentHeaderHeightFactor = newHeightFactor;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final memories = ref.watch(homeMemoryProvider);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final memories = ref.watch(memoryProvider);
+    final dueMemories = ref.watch(dueMemoriesProvider);
+    final todayDone = memories.where((m) {
+      final now = DateTime.now();
+      return m.updatedAt.year == now.year &&
+          m.updatedAt.month == now.month &&
+          m.updatedAt.day == now.day &&
+          m.reviewCount > 0;
+    }).length;
+    final mastery = memories.isEmpty
+        ? 0
+        : (memories.fold<int>(0, (sum, item) => sum + item.mastery) /
+                memories.length)
+            .round();
 
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final screenHeight = constraints.maxHeight;
-          return CustomScrollView(
-            controller: _scrollController,
-            slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 顶部欢迎区 - 居中对齐
-                    Padding(
-                      padding: EdgeInsets.all(16.0),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center, // 整行居中
-                            children: [
-                              CircleAvatar(
-                                radius: 25,
-                                backgroundColor: Colors.blue[100],
-                                child: Icon(
-                                  Icons.person,
-                                  size: 30,
-                                  color: Colors.blue,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Text(
-                            '你好，',
-                            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                            textAlign: TextAlign.center, // 文字居中
-                          ),
-                          Text(
-                            DateFormat('MM月dd日').format(DateTime.now()),
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            textAlign: TextAlign.center, // 日期居中
-                          ),
-                        ],
-                      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(memoryProvider.notifier).loadAllMemories(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            children: [
+              _Header(totalDue: dueMemories.length),
+              const SizedBox(height: 16),
+              const _QuoteCard(),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: '今日完成',
+                      value: '$todayDone',
+                      icon: Icons.done_all,
+                      color: Colors.green,
                     ),
-                    // 今日一句 - 动态高度
-                    AnimatedContainer(
-                      duration: Duration(milliseconds: 100),
-                      curve: Curves.easeInOut,
-                      height: screenHeight * _currentHeaderHeightFactor,
-                      width: double.infinity,
-                      padding: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Colors.blue[50]!, Colors.purple[50]!],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                            '重复不是浪费，而是对抗遗忘。',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[700],
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          SizedBox(height: 20),
-                          Text(
-                            '坚持复习，让知识真正成为你的财富',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey[600],
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatCard(
+                      label: '本周记忆',
+                      value: '${memories.length}',
+                      icon: Icons.library_books,
+                      color: Colors.blue,
                     ),
-                    
-                    SizedBox(height: 20),
-                    
-                    // 今日待复习标题 - 添加彩色容器
-                    Container(
-                      padding: EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.blue[100], // 浅蓝色背景
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '今日待复习',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.blue[800], // 深蓝色文字
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              context.push('/memory');
-                            },
-                            child: Text('查看全部'),
-                          ),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatCard(
+                      label: '掌握率',
+                      value: '$mastery%',
+                      icon: Icons.insights,
+                      color: Colors.deepPurple,
                     ),
-
-                    SizedBox(height: 10),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              // 待复习列表 - 使用sliver
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    if (index >= memories.length) {
-                      return Container(
-                        alignment: Alignment.center,
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Text(
-                          '恭喜！今日已完成所有复习',
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                      );
-                    }
-                    
-                    final memory = memories[index];
-                    return _buildReviewCard(context, memory);
-                  },
-                  childCount: memories.isEmpty ? 1 : memories.length > 3 ? 3 : memories.length,
-                ),
+              const SizedBox(height: 20),
+              _SectionTitle(
+                title: '今日待复习',
+                action: '查看全部',
+                onAction: () => context.go('/memory'),
               ),
-              SliverPadding(padding: EdgeInsets.only(bottom: 20)), // 底部间距
+              const SizedBox(height: 12),
+              if (dueMemories.isEmpty)
+                const _EmptyReviewCard()
+              else
+                ...dueMemories.take(3).map(
+                      (memory) => MemoryCardWidget(
+                        memoryCard: memory,
+                        onRemembered: () => ref
+                            .read(memoryProvider.notifier)
+                            .markAsReviewed(memory.id, remembered: true),
+                        onForgotten: () => ref
+                            .read(memoryProvider.notifier)
+                            .markAsReviewed(memory.id, remembered: false),
+                      ),
+                    ),
             ],
-          );
-        },
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/add-memory'),
+        icon: const Icon(Icons.add),
+        label: const Text('添加记忆'),
       ),
     );
   }
+}
 
-  Widget _buildReviewCard(BuildContext context, MemoryCard memory) {
+class _Header extends StatelessWidget {
+  const _Header({required this.totalDue});
+
+  final int totalDue;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return Row(
+      children: [
+        const CircleAvatar(
+          radius: 24,
+          child: Icon(Icons.person),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '你好，EchoMind 用户',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              Text(
+                '${DateFormat('M月d日').format(now)}，今天有 $totalDue 条记忆待复习',
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuoteCard extends StatelessWidget {
+  const _QuoteCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF6FF),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFD7E8FF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.format_quote, color: Colors.blue.shade700),
+          const SizedBox(height: 10),
+          Text(
+            '重复不是浪费，而是对抗遗忘。',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '把今天该复习的内容处理完，知识才会慢慢变成资产。',
+            style: TextStyle(color: Colors.grey.shade700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      elevation: 2,
-      margin: EdgeInsets.only(bottom: 12, left: 16, right: 16),
-      child: ListTile(
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.blue[50],
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.bookmark,
-            color: Colors.blue,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 10),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            Text(label, style: TextStyle(color: Colors.grey.shade600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({
+    required this.title,
+    required this.action,
+    required this.onAction,
+  });
+
+  final String title;
+  final String action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
           ),
         ),
-        title: Text(
-          memory.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        TextButton(onPressed: onAction, child: Text(action)),
+      ],
+    );
+  }
+}
+
+class _EmptyReviewCard extends StatelessWidget {
+  const _EmptyReviewCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Icon(Icons.task_alt, size: 48, color: Colors.green.shade500),
+            const SizedBox(height: 12),
+            Text(
+              '今天的复习已经清空',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '可以添加新记忆，或去记忆库整理已有内容。',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+          ],
         ),
-        subtitle: Text(
-          '${memory.category} • 掌握度 ${memory.mastery}%',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Chip(
-          label: Text(
-            '重要度 ${memory.importance}',
-            style: TextStyle(fontSize: 12),
-          ),
-          backgroundColor: memory.importance > 3
-              ? Colors.red[50]
-              : memory.importance > 1
-                  ? Colors.orange[50]
-                  : Colors.green[50],
-          labelStyle: TextStyle(
-            color: memory.importance > 3
-                ? Colors.red
-                : memory.importance > 1
-                    ? Colors.orange
-                    : Colors.green,
-          ),
-        ),
-        onTap: () {
-          // 这里可以跳转到记忆详情页
-        },
       ),
     );
   }

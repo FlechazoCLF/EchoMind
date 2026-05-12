@@ -1,222 +1,212 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/memory_provider.dart';
 import 'settings_page.dart';
 
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({Key? key}) : super(key: key);
+class ProfilePage extends ConsumerWidget {
+  const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final memories = ref.watch(memoryProvider);
+    final totalReviews = memories.fold<int>(0, (sum, item) => sum + item.reviewCount);
+    final mastered = memories.where((memory) => memory.mastery >= 80).length;
+    final level = 1 + (totalReviews ~/ 10);
+
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              // 自定义标题
-              Container(
-                padding: EdgeInsets.only(bottom: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '我的',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.settings),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (context) => SettingsPage()),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              // 个人信息区域
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Colors.blue[50]!, Colors.purple[50]!],
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '我的',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                   ),
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
+                IconButton.filledTonal(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsPage()),
+                    );
+                  },
+                  icon: const Icon(Icons.settings),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: () {
-                        // 点击头像可更换
-                        _showImagePickerDialog(context);
-                      },
-                      child: Stack(
+                    const CircleAvatar(
+                      radius: 34,
+                      child: Icon(Icons.person, size: 34),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundColor: Colors.blue[100],
-                            child: Icon(
-                              Icons.person,
-                              size: 50,
-                              color: Colors.blue,
-                            ),
+                          Text(
+                            'EchoMind 用户',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 25,
-                              height: 25,
-                              decoration: BoxDecoration(
-                                color: Colors.blue,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.edit,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
+                          const SizedBox(height: 4),
+                          Text('Lv.$level 长期记忆练习者'),
                         ],
                       ),
                     ),
-                    SizedBox(height: 12),
-                    Text(
-                      'EchoMind 用户',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      '持续记忆，持续成长',
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                      ),
-                    ),
                   ],
                 ),
               ),
-              
-              SizedBox(height: 24),
-              
-              // 设置选项
-              Expanded(
-                child: ListView(
-                  children: [
-                    _buildSettingItem(
-                      icon: Icons.person,
-                      title: '个人信息',
-                      subtitle: '设置姓名、头像、联系方式',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(builder: (context) => SettingsPage()),
-                        );
-                      },
-                    ),
-                    _buildSettingItem(
-                      icon: Icons.color_lens,
-                      title: '主题设置',
-                      subtitle: '深色/浅色模式',
-                      onTap: () {
-                        // TODO: 实现主题设置
-                      },
-                    ),
-                    _buildSettingItem(
-                      icon: Icons.backup,
-                      title: '数据备份',
-                      subtitle: '导出记忆数据',
-                      onTap: () {
-                        // TODO: 实现数据备份
-                      },
-                    ),
-                    _buildSettingItem(
-                      icon: Icons.info,
-                      title: '关于应用',
-                      subtitle: '版本信息与帮助',
-                      onTap: () {
-                        // TODO: 实现关于应用
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _MetricCard(label: '总记忆', value: '${memories.length}')),
+                const SizedBox(width: 10),
+                Expanded(child: _MetricCard(label: '总复习', value: '$totalReviews')),
+                const SizedBox(width: 10),
+                Expanded(child: _MetricCard(label: '已掌握', value: '$mastered')),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text('成就系统', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            _AchievementTile(
+              icon: Icons.local_fire_department,
+              title: '连续复习启动',
+              unlocked: totalReviews > 0,
+            ),
+            _AchievementTile(
+              icon: Icons.library_add_check,
+              title: '创建 10 条记忆',
+              unlocked: memories.length >= 10,
+            ),
+            _AchievementTile(
+              icon: Icons.psychology,
+              title: '掌握 5 条记忆',
+              unlocked: mastered >= 5,
+            ),
+            const SizedBox(height: 20),
+            Text('设置', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 10),
+            _SettingTile(
+              icon: Icons.dark_mode_outlined,
+              title: '深色模式',
+              subtitle: '计划加入主题切换',
+              onTap: () {},
+            ),
+            _SettingTile(
+              icon: Icons.smart_toy_outlined,
+              title: 'AI 配置',
+              subtitle: '后续接入 OpenAI 兼容接口',
+              onTap: () {},
+            ),
+            _SettingTile(
+              icon: Icons.ios_share,
+              title: '导出数据',
+              subtitle: '本地 Markdown 与索引数据',
+              onTap: () {},
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildSettingItem({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    required VoidCallback onTap,
-  }) {
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      margin: EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            Text(label, style: TextStyle(color: Colors.grey.shade600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AchievementTile extends StatelessWidget {
+  const _AchievementTile({
+    required this.icon,
+    required this.title,
+    required this.unlocked,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool unlocked;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            icon,
-            color: Colors.blue,
-          ),
+        leading: CircleAvatar(
+          backgroundColor:
+              unlocked ? Colors.amber.withValues(alpha: 0.18) : Colors.grey.shade100,
+          child: Icon(icon, color: unlocked ? Colors.amber.shade800 : Colors.grey),
         ),
         title: Text(title),
-        subtitle: subtitle != null ? Text(subtitle) : null,
         trailing: Icon(
-          Icons.chevron_right,
-          color: Colors.grey,
+          unlocked ? Icons.verified : Icons.lock_outline,
+          color: unlocked ? Colors.green : Colors.grey,
         ),
-        onTap: onTap,
       ),
     );
   }
+}
 
-  void _showImagePickerDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text('更换头像'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.camera_alt),
-                title: Text('拍照'),
-                onTap: () {
-                  // TODO: 实现拍照功能
-                  Navigator.of(context).pop();
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.photo_library),
-                title: Text('从相册选择'),
-                onTap: () {
-                  // TODO: 实现相册选择功能
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
-          ),
-        );
-      },
+class _SettingTile extends StatelessWidget {
+  const _SettingTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
     );
   }
 }

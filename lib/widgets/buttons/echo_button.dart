@@ -10,7 +10,7 @@ class EchoButton extends StatelessWidget {
   final IconData? icon;
 
   const EchoButton({
-    Key? key,
+    super.key,
     required this.text,
     this.onPressed,
     this.backgroundColor,
@@ -18,7 +18,7 @@ class EchoButton extends StatelessWidget {
     this.width,
     this.height = 48,
     this.icon,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +27,7 @@ class EchoButton extends StatelessWidget {
       height: height,
       child: ElevatedButton.icon(
         onPressed: onPressed,
-        icon: icon != null ? Icon(icon, color: textColor) : SizedBox.shrink(),
+        icon: icon != null ? Icon(icon, color: textColor) : const SizedBox.shrink(),
         label: Text(
           text,
           style: TextStyle(

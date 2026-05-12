@@ -1,327 +1,253 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../providers/memory_provider.dart';
+
 import '../../models/memory_card.dart';
-import 'package:intl/intl.dart';
+import '../../providers/memory_provider.dart';
+import '../../widgets/cards/memory_card_widget.dart';
+
+enum MemoryFilter { all, due, mastered }
 
 class MemoryPage extends ConsumerStatefulWidget {
-  const MemoryPage({Key? key}) : super(key: key);
+  const MemoryPage({super.key});
 
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => _MemoryPageState();
+  ConsumerState<MemoryPage> createState() => _MemoryPageState();
 }
 
-class _MemoryPageState extends ConsumerState<MemoryPage> with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    // 加载所有记忆
-    ref.read(memoryProvider.notifier).loadAllMemories();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 当widget重新构建时，也重新加载数据
-    ref.read(memoryProvider.notifier).loadAllMemories();
-  }
+class _MemoryPageState extends ConsumerState<MemoryPage> {
+  MemoryFilter _filter = MemoryFilter.all;
+  String _keyword = '';
 
   @override
   Widget build(BuildContext context) {
-    final memories = ref.watch(memoryProvider);
+    final memories = _filtered(ref.watch(memoryProvider));
+    final all = ref.watch(memoryProvider);
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(memoryProvider.notifier).loadAllMemories(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              // 自定义标题
-              Container(
-                padding: EdgeInsets.only(bottom: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '记忆库',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.search),
-                      onPressed: () {},
-                    ),
-                  ],
+              _Header(total: all.length),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: '搜索标题、内容或标签',
                 ),
+                onChanged: (value) => setState(() => _keyword = value.trim()),
               ),
-              Text(
-                '我的记忆',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(height: 12),
+              SegmentedButton<MemoryFilter>(
+                segments: const [
+                  ButtonSegment(
+                    value: MemoryFilter.all,
+                    icon: Icon(Icons.all_inbox),
+                    label: Text('全部'),
+                  ),
+                  ButtonSegment(
+                    value: MemoryFilter.due,
+                    icon: Icon(Icons.schedule),
+                    label: Text('待复习'),
+                  ),
+                  ButtonSegment(
+                    value: MemoryFilter.mastered,
+                    icon: Icon(Icons.verified),
+                    label: Text('已掌握'),
+                  ),
+                ],
+                selected: {_filter},
+                onSelectionChanged: (value) {
+                  setState(() => _filter = value.first);
+                },
+              ),
+              const SizedBox(height: 16),
+              if (memories.isEmpty)
+                const _EmptyMemoryState()
+              else
+                ...memories.map(
+                  (memory) => MemoryCardWidget(
+                    memoryCard: memory,
+                    onRemembered: memory.isDue
+                        ? () => ref
+                            .read(memoryProvider.notifier)
+                            .markAsReviewed(memory.id, remembered: true)
+                        : null,
+                    onForgotten: memory.isDue
+                        ? () => ref
+                            .read(memoryProvider.notifier)
+                            .markAsReviewed(memory.id, remembered: false)
+                        : null,
+                    onTap: () => _showMemoryDetail(context, ref, memory),
+                  ),
                 ),
-              ),
-              SizedBox(height: 16),
-              
-              // 统计信息
-              Container(
-                padding: EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildStatCard(
-                      '总记忆',
-                      memories.length.toString(),
-                      Icons.book,
-                      Colors.blue,
-                    ),
-                    _buildStatCard(
-                      '待复习',
-                      memories.where((m) => m.nextReview.isBefore(DateTime.now())).length.toString(),
-                      Icons.schedule,
-                      Colors.orange,
-                    ),
-                    _buildStatCard(
-                      '已掌握',
-                      memories.where((m) => m.mastery >= 80).length.toString(),
-                      Icons.check_circle,
-                      Colors.green,
-                    ),
-                  ],
-                ),
-              ),
-              
-              SizedBox(height: 16),
-              
-              // 记忆列表
-              Expanded(
-                child: memories.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.book_outlined,
-                            size: 80,
-                            color: Colors.grey[300],
-                          ),
-                          SizedBox(height: 16),
-                          Text(
-                            '暂无记忆卡片',
-                            style: TextStyle(
-                              fontSize: 18,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                          SizedBox(height: 8),
-                          Text(
-                            '点击右下角按钮添加第一个记忆',
-                            style: TextStyle(
-                              color: Colors.grey[500],
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        // 下拉刷新时重新加载数据
-                        ref.read(memoryProvider.notifier).loadAllMemories();
-                      },
-                      child: ListView.builder(
-                        itemCount: memories.length,
-                        itemBuilder: (context, index) {
-                          final memory = memories[index];
-                          return _buildMemoryCard(context, memory);
-                        },
-                      ),
-                    ),
-              ),
             ],
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          context.push('/add-memory');
-        },
-        child: Icon(Icons.add),
-        backgroundColor: Colors.blue,
+        onPressed: () => context.push('/add-memory'),
+        child: const Icon(Icons.add),
       ),
     );
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // 当应用从前台恢复时，重新加载数据
-      ref.read(memoryProvider.notifier).loadAllMemories();
-    }
+  List<MemoryCard> _filtered(List<MemoryCard> memories) {
+    final keyword = _keyword.toLowerCase();
+    return memories.where((memory) {
+      final matchesFilter = switch (_filter) {
+        MemoryFilter.all => true,
+        MemoryFilter.due => memory.isDue,
+        MemoryFilter.mastered => memory.mastery >= 80,
+      };
+      final matchesKeyword = keyword.isEmpty ||
+          memory.title.toLowerCase().contains(keyword) ||
+          memory.content.toLowerCase().contains(keyword) ||
+          memory.tags.any((tag) => tag.toLowerCase().contains(keyword));
+      return matchesFilter && matchesKeyword;
+    }).toList();
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Column(
+  void _showMemoryDetail(BuildContext context, WidgetRef ref, MemoryCard memory) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.4,
+          maxChildSize: 0.92,
+          builder: (context, controller) {
+            return ListView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              children: [
+                Text(
+                  memory.title,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    Chip(label: Text(memory.category)),
+                    Chip(label: Text('掌握 ${memory.mastery}%')),
+                    Chip(label: Text('复习 ${memory.reviewCount} 次')),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (memory.summary.isNotEmpty) ...[
+                  Text('AI 摘要', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Text(memory.summary),
+                  const SizedBox(height: 16),
+                ],
+                Text('原始内容', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(memory.content),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          ref.read(memoryProvider.notifier).removeMemory(memory.id);
+                        },
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('删除'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          ref
+                              .read(memoryProvider.notifier)
+                              .markAsReviewed(memory.id, remembered: true);
+                        },
+                        icon: const Icon(Icons.check),
+                        label: const Text('完成复习'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.total});
+
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
       children: [
-        Icon(icon, color: color, size: 24),
-        SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '记忆库',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              Text(
+                '管理 $total 条长期记忆',
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
+            ],
           ),
         ),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
-          ),
+        IconButton.filledTonal(
+          onPressed: () {},
+          icon: const Icon(Icons.tune),
         ),
       ],
     );
   }
+}
 
-  Widget _buildMemoryCard(BuildContext context, MemoryCard memory) {
-    final now = DateTime.now();
-    final daysDiff = memory.nextReview.difference(now).inDays;
-    String statusText;
-    Color statusColor;
+class _EmptyMemoryState extends StatelessWidget {
+  const _EmptyMemoryState();
 
-    if (daysDiff < 0) {
-      statusText = '待复习';
-      statusColor = Colors.orange;
-    } else if (daysDiff == 0) {
-      statusText = '今日到期';
-      statusColor = Colors.red;
-    } else {
-      statusText = '已复习';
-      statusColor = Colors.green;
-    }
-
+  @override
+  Widget build(BuildContext context) {
     return Card(
-      elevation: 2,
-      margin: EdgeInsets.only(bottom: 12),
-      child: ExpansionTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.blue[50],
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.bookmark,
-            color: Colors.blue,
-          ),
-        ),
-        title: Text(
-          memory.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          '${memory.category} • ${DateFormat('MM/dd').format(memory.nextReview)}到期',
-          style: TextStyle(color: statusColor),
-        ),
-        trailing: Chip(
-          label: Text(
-            '重要度 ${memory.importance}',
-            style: TextStyle(fontSize: 12),
-          ),
-          backgroundColor: memory.importance > 3
-              ? Colors.red[50]
-              : memory.importance > 1
-                  ? Colors.orange[50]
-                  : Colors.green[50],
-          labelStyle: TextStyle(
-            color: memory.importance > 3
-                ? Colors.red
-                : memory.importance > 1
-                    ? Colors.orange
-                    : Colors.green,
-          ),
-        ),
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 标签行
-                if (memory.tags.isNotEmpty)
-                  Wrap(
-                    spacing: 6,
-                    children: memory.tags.map((tag) {
-                      return Chip(
-                        label: Text(tag, style: TextStyle(fontSize: 12)),
-                        backgroundColor: Colors.grey[200],
-                        visualDensity: VisualDensity.compact,
-                      );
-                    }).toList(),
-                  ),
-                
-                SizedBox(height: 8),
-                
-                // 掌握度
-                Row(
-                  children: [
-                    Text(
-                      '掌握度: ',
-                      style: TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                    Text('${memory.mastery}%'),
-                  ],
-                ),
-                
-                SizedBox(height: 8),
-                
-                // 创建时间
-                Text(
-                  '创建于: ${DateFormat('yyyy-MM-dd').format(memory.createdAt)}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
-                
-                // 操作按钮
-                Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () {
-                          // 这里可以添加编辑功能
-                        },
-                        child: Text('编辑'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          // 这里可以添加复习功能
-                        },
-                        child: Text('复习'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Icon(Icons.library_add_outlined, size: 56, color: Colors.grey.shade400),
+            const SizedBox(height: 12),
+            Text(
+              '还没有符合条件的记忆',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              '添加标题、内容和分类后，记忆会进入艾宾浩斯复习计划。',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+          ],
+        ),
       ),
     );
   }

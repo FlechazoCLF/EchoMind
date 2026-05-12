@@ -1,86 +1,101 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'pages/home/home_page.dart';
-import 'pages/memory/memory_page.dart';
-import 'pages/memory/add_memory_page.dart';
+
 import 'pages/ai/ai_page.dart';
 import 'pages/category/category_page.dart';
+import 'pages/home/home_page.dart';
+import 'pages/memory/add_memory_page.dart';
+import 'pages/memory/memory_page.dart';
 import 'pages/profile/profile_page.dart';
 
 final GoRouter shellRouter = GoRouter(
   initialLocation: '/',
   routes: [
     ShellRoute(
-      builder: (context, state, child) {
-        return ShellScreen(child: child);
-      },
+      builder: (context, state, child) => ShellScreen(child: child),
       routes: [
         GoRoute(
           path: '/',
           name: 'home',
-          pageBuilder: (context, state) => NoTransitionPage(child: const HomePage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: HomePage()),
         ),
         GoRoute(
           path: '/memory',
           name: 'memory',
-          pageBuilder: (context, state) => NoTransitionPage(child: const MemoryPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: MemoryPage()),
         ),
         GoRoute(
           path: '/add-memory',
           name: 'add-memory',
-          pageBuilder: (context, state) => NoTransitionPage(child: const AddMemoryPage()),
+          builder: (context, state) => const AddMemoryPage(),
         ),
         GoRoute(
           path: '/ai',
           name: 'ai',
-          pageBuilder: (context, state) => NoTransitionPage(child: const AiPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AiPage()),
         ),
         GoRoute(
           path: '/category',
           name: 'category',
-          pageBuilder: (context, state) => NoTransitionPage(child: const CategoryPage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: CategoryPage()),
         ),
         GoRoute(
           path: '/profile',
           name: 'profile',
-          pageBuilder: (context, state) => NoTransitionPage(child: const ProfilePage()),
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: ProfilePage()),
         ),
       ],
     ),
   ],
 );
 
-class ShellScreen extends StatefulWidget {
-  const ShellScreen({Key? key, required this.child}) : super(key: key);
+class ShellScreen extends StatelessWidget {
+  const ShellScreen({super.key, required this.child});
 
   final Widget child;
 
-  @override
-  State<ShellScreen> createState() => _ShellScreenState();
-}
-
-class _ShellScreenState extends State<ShellScreen> {
-  int _currentIndex = 0;
-
-  final List<String> _locationByIndex = [
-    '/',
-    '/memory',
-    '/ai',
-    '/category',
-    '/profile',
-  ];
+  int _indexForLocation(String location) {
+    if (location.startsWith('/memory') || location.startsWith('/add-memory')) {
+      return 1;
+    }
+    if (location.startsWith('/ai')) return 2;
+    if (location.startsWith('/category')) return 3;
+    if (location.startsWith('/profile')) return 4;
+    return 0;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).uri.toString();
+    final currentIndex = _indexForLocation(location);
+
     return Scaffold(
-      body: widget.child,
+      body: child,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (int index) {
-          setState(() {
-            _currentIndex = index;
-          });
-          context.go(_locationByIndex[index]);
+        selectedIndex: currentIndex,
+        onDestinationSelected: (index) {
+          switch (index) {
+            case 0:
+              context.go('/');
+              break;
+            case 1:
+              context.go('/memory');
+              break;
+            case 2:
+              context.go('/ai');
+              break;
+            case 3:
+              context.go('/category');
+              break;
+            case 4:
+              context.go('/profile');
+              break;
+          }
         },
         destinations: const [
           NavigationDestination(
@@ -89,8 +104,8 @@ class _ShellScreenState extends State<ShellScreen> {
             label: '首页',
           ),
           NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
+            icon: Icon(Icons.library_books_outlined),
+            selectedIcon: Icon(Icons.library_books),
             label: '记忆库',
           ),
           NavigationDestination(
@@ -104,7 +119,7 @@ class _ShellScreenState extends State<ShellScreen> {
             label: '分类',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outlined),
+            icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: '我的',
           ),
