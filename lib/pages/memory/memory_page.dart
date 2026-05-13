@@ -21,8 +21,10 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final memories = _filtered(ref.watch(memoryProvider));
+    final selectedCategory =
+        GoRouterState.of(context).uri.queryParameters['category'];
     final all = ref.watch(memoryProvider);
+    final memories = _filtered(all, selectedCategory);
 
     return Scaffold(
       body: SafeArea(
@@ -31,7 +33,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              _Header(total: all.length),
+              _Header(total: all.length, selectedCategory: selectedCategory),
               const SizedBox(height: 16),
               TextField(
                 decoration: const InputDecoration(
@@ -40,6 +42,17 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
                 ),
                 onChanged: (value) => setState(() => _keyword = value.trim()),
               ),
+              if (selectedCategory != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    label: Text('分类：$selectedCategory'),
+                    avatar: const Icon(Icons.folder_outlined, size: 18),
+                    onDeleted: () => context.go('/memory'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               SegmentedButton<MemoryFilter>(
                 segments: const [
@@ -95,9 +108,10 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     );
   }
 
-  List<MemoryCard> _filtered(List<MemoryCard> memories) {
+  List<MemoryCard> _filtered(List<MemoryCard> memories, String? category) {
     final keyword = _keyword.toLowerCase();
     return memories.where((memory) {
+      final matchesCategory = category == null || memory.category == category;
       final matchesFilter = switch (_filter) {
         MemoryFilter.all => true,
         MemoryFilter.due => memory.isDue,
@@ -107,7 +121,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
           memory.title.toLowerCase().contains(keyword) ||
           memory.content.toLowerCase().contains(keyword) ||
           memory.tags.any((tag) => tag.toLowerCase().contains(keyword));
-      return matchesFilter && matchesKeyword;
+      return matchesCategory && matchesFilter && matchesKeyword;
     }).toList();
   }
 
@@ -190,9 +204,10 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.total});
+  const _Header({required this.total, required this.selectedCategory});
 
   final int total;
+  final String? selectedCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +218,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '记忆库',
+                selectedCategory == null ? '记忆库' : '$selectedCategory 记忆',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),

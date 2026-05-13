@@ -29,7 +29,11 @@ final GoRouter shellRouter = GoRouter(
         GoRoute(
           path: '/add-memory',
           name: 'add-memory',
-          builder: (context, state) => const AddMemoryPage(),
+          builder: (context, state) {
+            return AddMemoryPage(
+              initialContent: state.extra is String ? state.extra as String : null,
+            );
+          },
         ),
         GoRoute(
           path: '/ai',

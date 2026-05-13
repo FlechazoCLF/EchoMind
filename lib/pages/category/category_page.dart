@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../providers/memory_provider.dart';
 
@@ -12,7 +13,8 @@ class CategoryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(categoryStatsProvider);
     final memories = ref.watch(memoryProvider);
-    final tags = memories.expand((memory) => memory.tags).toSet().toList()..sort();
+    final tags = memories.expand((memory) => memory.tags).toSet().toList()
+      ..sort();
     final categories = {
       ..._defaultCategories,
       ...stats.keys,
@@ -31,7 +33,7 @@ class CategoryPage extends ConsumerWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '把知识放进稳定结构里，后续搜索和复习都会更清晰。',
+              '点击分类即可进入记忆库，并按该分类筛选记忆。',
               style: TextStyle(color: Colors.grey.shade600),
             ),
             const SizedBox(height: 18),
@@ -42,6 +44,11 @@ class CategoryPage extends ConsumerWidget {
                 name: category,
                 count: stats[category] ?? 0,
                 color: _colorForCategory(category),
+                onTap: () {
+                  context.go(
+                    '/memory?category=${Uri.encodeComponent(category)}',
+                  );
+                },
               ),
             ),
             const SizedBox(height: 18),
@@ -86,11 +93,13 @@ class _CategoryTile extends StatelessWidget {
     required this.name,
     required this.count,
     required this.color,
+    required this.onTap,
   });
 
   final String name;
   final int count;
   final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +113,7 @@ class _CategoryTile extends StatelessWidget {
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text('$count 条记忆'),
         trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
     );
   }

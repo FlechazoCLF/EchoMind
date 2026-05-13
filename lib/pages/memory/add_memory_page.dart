@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/memory_provider.dart';
 
 class AddMemoryPage extends ConsumerStatefulWidget {
-  const AddMemoryPage({super.key});
+  const AddMemoryPage({super.key, this.initialContent});
+
+  final String? initialContent;
 
   @override
   ConsumerState<AddMemoryPage> createState() => _AddMemoryPageState();
@@ -29,6 +31,16 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
     _summaryController.dispose();
     _tagController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final initialContent = widget.initialContent;
+    if (initialContent != null && initialContent.trim().isNotEmpty) {
+      _contentController.text = initialContent.trim();
+      _summaryController.text = _buildInitialSummary(initialContent);
+    }
   }
 
   @override
@@ -188,6 +200,12 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
       _tags.add(tag);
       _tagController.clear();
     });
+  }
+
+  String _buildInitialSummary(String content) {
+    final normalized = content.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (normalized.length <= 48) return normalized;
+    return '${normalized.substring(0, 48)}...';
   }
 
   Future<void> _saveMemory() async {
