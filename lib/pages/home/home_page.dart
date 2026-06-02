@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/memory_card.dart';
 import '../../providers/memory_provider.dart';
+import '../../providers/user_settings_provider.dart';
 import '../../widgets/cards/memory_card_widget.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -29,6 +30,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final memories = ref.watch(memoryProvider);
     final dueMemories = ref.watch(dueMemoriesProvider);
+    final userSettings = ref.watch(userSettingsProvider);
     final now = DateTime.now();
     final todayDoneMemories = memories.where((m) {
       return m.updatedAt.year == now.year &&
@@ -55,9 +57,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              _Header(totalDue: dueMemories.length),
+              _Header(
+                totalDue: dueMemories.length,
+                nickname: userSettings.nickname,
+                avatarText: userSettings.avatarText,
+              ),
               const SizedBox(height: 16),
               const _QuoteCard(),
+              const SizedBox(height: 12),
+              _RecallBanner(
+                dueCount: dueMemories.length,
+                onTap: dueMemories.isEmpty
+                    ? null
+                    : () => context.push('/recall'),
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -240,23 +253,29 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.totalDue});
+  const _Header({
+    required this.totalDue,
+    required this.nickname,
+    required this.avatarText,
+  });
 
   final int totalDue;
+  final String nickname;
+  final String avatarText;
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return Row(
       children: [
-        const CircleAvatar(radius: 24, child: Icon(Icons.person)),
+        CircleAvatar(radius: 24, child: Text(avatarText)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '你好，EchoMind 用户',
+                '你好，$nickname',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -269,6 +288,58 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RecallBanner extends StatelessWidget {
+  const _RecallBanner({required this.dueCount, required this.onTap});
+
+  final int dueCount;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.black,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              const CircleAvatar(
+                backgroundColor: Colors.white,
+                child: Icon(Icons.play_arrow, color: Colors.black),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '开启回忆卡片',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      dueCount == 0
+                          ? '今天没有待回忆内容'
+                          : '像刷短视频一样回放 $dueCount 条今日记忆',
+                      style: TextStyle(color: Colors.grey.shade300),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.fullscreen, color: Colors.grey.shade300),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

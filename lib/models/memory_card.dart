@@ -12,6 +12,7 @@ class MemoryCard {
     required this.updatedAt,
     this.summary = '',
     this.sourceType = 'text',
+    this.sourceUrl = '',
     this.reviewCount = 0,
   });
 
@@ -27,6 +28,7 @@ class MemoryCard {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String sourceType;
+  final String sourceUrl;
   final int reviewCount;
 
   bool get isDue {
@@ -35,6 +37,8 @@ class MemoryCard {
     final today = DateTime(now.year, now.month, now.day);
     return !reviewDay.isAfter(today);
   }
+
+  bool get isVideoLike => sourceType == 'video' || sourceType == 'link';
 
   MemoryCard copyWith({
     String? id,
@@ -49,6 +53,7 @@ class MemoryCard {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? sourceType,
+    String? sourceUrl,
     int? reviewCount,
   }) {
     return MemoryCard(
@@ -64,6 +69,7 @@ class MemoryCard {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       sourceType: sourceType ?? this.sourceType,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
       reviewCount: reviewCount ?? this.reviewCount,
     );
   }
@@ -82,7 +88,9 @@ class MemoryCard {
       nextReview: DateTime.parse(json['nextReview'] ?? json['next_review']),
       createdAt: createdAt,
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? createdAt,
-      sourceType: json['sourceType'] as String? ?? json['source_type'] as String? ?? 'text',
+      sourceType:
+          json['sourceType'] as String? ?? json['source_type'] as String? ?? 'text',
+      sourceUrl: json['sourceUrl'] as String? ?? json['source_url'] as String? ?? '',
       reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
     );
   }
@@ -101,6 +109,7 @@ class MemoryCard {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'sourceType': sourceType,
+      'sourceUrl': sourceUrl,
       'reviewCount': reviewCount,
     };
   }

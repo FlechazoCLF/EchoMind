@@ -48,6 +48,7 @@ class MemoryNotifier extends StateNotifier<List<MemoryCard>> {
     required int importance,
     String summary = '',
     String sourceType = 'text',
+    String sourceUrl = '',
   }) async {
     final now = DateTime.now();
     final memoryCard = MemoryCard(
@@ -63,6 +64,7 @@ class MemoryNotifier extends StateNotifier<List<MemoryCard>> {
       createdAt: now,
       updatedAt: now,
       sourceType: sourceType,
+      sourceUrl: sourceUrl,
     );
 
     await _storageService.saveMemory(memoryCard);

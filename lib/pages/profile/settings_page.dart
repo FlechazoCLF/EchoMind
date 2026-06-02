@@ -1,35 +1,29 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SettingsPage extends StatefulWidget {
+import '../../providers/user_settings_provider.dart';
+
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
-  static const _userNameKey = 'settings_user_name';
-  static const _emailKey = 'settings_email';
-  static const _gitRepoKey = 'settings_git_repo_url';
-  static const _gitBranchKey = 'settings_git_branch';
-
-  final _userNameController = TextEditingController(text: 'EchoMind 用户');
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  final _userNameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _avatarTextController = TextEditingController();
   final _gitRepoController = TextEditingController();
-  final _gitBranchController = TextEditingController(text: 'main');
-  bool _loading = true;
+  final _gitBranchController = TextEditingController();
 
-  @override
-  void initState() {
-    super.initState();
-    _loadSettings();
-  }
+  bool _didHydrate = false;
 
   @override
   void dispose() {
     _userNameController.dispose();
     _emailController.dispose();
+    _avatarTextController.dispose();
     _gitRepoController.dispose();
     _gitBranchController.dispose();
     super.dispose();
@@ -37,131 +31,148 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = ref.watch(userSettingsProvider);
+    if (!_didHydrate) {
+      _userNameController.text = settings.nickname;
+      _emailController.text = settings.email;
+      _avatarTextController.text = settings.avatarText;
+      _gitRepoController.text = settings.gitRepoUrl;
+      _gitBranchController.text = settings.gitBranch;
+      _didHydrate = true;
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          Center(
+            child: CircleAvatar(
+              radius: 44,
+              child: Text(
+                _avatarTextController.text.isEmpty
+                    ? settings.avatarText
+                    : String.fromCharCode(_avatarTextController.text.runes.first)
+                        .toUpperCase(),
+                style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _userNameController,
+            decoration: const InputDecoration(
+              labelText: '昵称',
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _avatarTextController,
+            decoration: const InputDecoration(
+              labelText: '头像文字',
+              hintText: '输入一个字母或汉字',
+              prefixIcon: Icon(Icons.account_circle_outlined),
+            ),
+            maxLength: 2,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _emailController,
+            decoration: const InputDecoration(
+              labelText: '邮箱',
+              prefixIcon: Icon(Icons.email_outlined),
+            ),
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: 20),
+          SwitchListTile(
+            value: false,
+            onChanged: (_) {},
+            title: const Text('深色模式'),
+            subtitle: const Text('主题系统将在后续版本接入'),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Git 数据同步',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
               padding: const EdgeInsets.all(16),
-              children: [
-                const CircleAvatar(radius: 44, child: Icon(Icons.person, size: 44)),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _userNameController,
-                  decoration: const InputDecoration(
-                    labelText: '用户名',
-                    prefixIcon: Icon(Icons.person_outline),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _gitRepoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Git 仓库地址',
+                      hintText: 'https://gitea.com/you/echomind-data.git',
+                      prefixIcon: Icon(Icons.cloud_sync_outlined),
+                    ),
+                    keyboardType: TextInputType.url,
                   ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _emailController,
-                  decoration: const InputDecoration(
-                    labelText: '邮箱',
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 20),
-                SwitchListTile(
-                  value: false,
-                  onChanged: (_) {},
-                  title: const Text('深色模式'),
-                  subtitle: const Text('主题系统将在后续版本接入'),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Git 数据同步',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 10),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: _gitRepoController,
-                          decoration: const InputDecoration(
-                            labelText: 'Git 仓库地址',
-                            hintText: 'https://gitea.com/you/echomind-data.git',
-                            prefixIcon: Icon(Icons.cloud_sync_outlined),
-                          ),
-                          keyboardType: TextInputType.url,
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _gitBranchController,
-                          decoration: const InputDecoration(
-                            labelText: '分支',
-                            hintText: 'main',
-                            prefixIcon: Icon(Icons.account_tree_outlined),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _pullGitRepository,
-                                icon: const Icon(Icons.download),
-                                label: const Text('拉取同步'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: _saveSettings,
-                                icon: const Icon(Icons.save),
-                                label: const Text('保存配置'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _gitBranchController,
+                    decoration: const InputDecoration(
+                      labelText: '分支',
+                      hintText: 'main',
+                      prefixIcon: Icon(Icons.account_tree_outlined),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _saveSettings,
-                  icon: const Icon(Icons.save),
-                  label: const Text('保存设置'),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pullGitRepository,
+                          icon: const Icon(Icons.download),
+                          label: const Text('拉取同步'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _saveSettings,
+                          icon: const Icon(Icons.save),
+                          label: const Text('保存配置'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _saveSettings,
+            icon: const Icon(Icons.save),
+            label: const Text('保存设置'),
+          ),
+        ],
+      ),
     );
-  }
-
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _userNameController.text =
-          prefs.getString(_userNameKey) ?? 'EchoMind 用户';
-      _emailController.text = prefs.getString(_emailKey) ?? '';
-      _gitRepoController.text = prefs.getString(_gitRepoKey) ?? '';
-      _gitBranchController.text = prefs.getString(_gitBranchKey) ?? 'main';
-      _loading = false;
-    });
   }
 
   Future<void> _saveSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userNameKey, _userNameController.text.trim());
-    await prefs.setString(_emailKey, _emailController.text.trim());
-    await prefs.setString(_gitRepoKey, _gitRepoController.text.trim());
-    await prefs.setString(
-      _gitBranchKey,
-      _gitBranchController.text.trim().isEmpty
-          ? 'main'
-          : _gitBranchController.text.trim(),
-    );
+    await ref.read(userSettingsProvider.notifier).save(
+          UserSettings(
+            nickname: _userNameController.text,
+            email: _emailController.text,
+            avatarText: _avatarTextController.text,
+            gitRepoUrl: _gitRepoController.text,
+            gitBranch: _gitBranchController.text,
+          ),
+        );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('设置已保存')),
+      const SnackBar(content: Text('设置已保存，首页和我的页已同步')),
     );
   }
 

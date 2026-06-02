@@ -168,6 +168,7 @@ importance: ${memoryCard.importance}
 mastery: ${memoryCard.mastery}
 review_count: ${memoryCard.reviewCount}
 source_type: ${memoryCard.sourceType}
+source_url: ${memoryCard.sourceUrl}
 next_review: ${memoryCard.nextReview.toIso8601String()}
 created_at: ${memoryCard.createdAt.toIso8601String()}
 updated_at: ${memoryCard.updatedAt.toIso8601String()}

@@ -7,6 +7,8 @@ import 'pages/home/home_page.dart';
 import 'pages/memory/add_memory_page.dart';
 import 'pages/memory/memory_page.dart';
 import 'pages/profile/profile_page.dart';
+import 'pages/profile/settings_page.dart';
+import 'pages/recall/recall_page.dart';
 
 final GoRouter shellRouter = GoRouter(
   initialLocation: '/',
@@ -53,7 +55,18 @@ final GoRouter shellRouter = GoRouter(
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: ProfilePage()),
         ),
+        GoRoute(
+          path: '/profile/settings',
+          name: 'settings',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: SettingsPage()),
+        ),
       ],
+    ),
+    GoRoute(
+      path: '/recall',
+      name: 'recall',
+      builder: (context, state) => const RecallPage(),
     ),
   ],
 );

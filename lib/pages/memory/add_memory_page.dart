@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/memory_provider.dart';
@@ -17,42 +18,42 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
   final _titleController = TextEditingController();
   final _contentController = TextEditingController();
   final _summaryController = TextEditingController();
+  final _linkController = TextEditingController();
   final _tagController = TextEditingController();
 
   final _categories = const ['技术', '工作', '生活', '英语', '健康', '其他'];
   final _tags = <String>[];
   String _selectedCategory = '技术';
+  String _sourceType = 'text';
   int _importance = 3;
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _contentController.dispose();
-    _summaryController.dispose();
-    _tagController.dispose();
-    super.dispose();
-  }
 
   @override
   void initState() {
     super.initState();
     final initialContent = widget.initialContent;
     if (initialContent != null && initialContent.trim().isNotEmpty) {
-      _contentController.text = initialContent.trim();
-      _summaryController.text = _buildInitialSummary(initialContent);
+      _applyPastedText(initialContent);
     }
   }
 
   @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    _summaryController.dispose();
+    _linkController.dispose();
+    _tagController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isVideo = _sourceType == 'video' || _sourceType == 'link';
     return Scaffold(
       appBar: AppBar(
         title: const Text('添加记忆'),
         actions: [
-          TextButton(
-            onPressed: _saveMemory,
-            child: const Text('保存'),
-          ),
+          TextButton(onPressed: _saveMemory, child: const Text('保存')),
         ],
       ),
       body: SafeArea(
@@ -61,6 +62,25 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'text',
+                    icon: Icon(Icons.notes),
+                    label: Text('文本'),
+                  ),
+                  ButtonSegment(
+                    value: 'video',
+                    icon: Icon(Icons.play_circle),
+                    label: Text('视频/链接'),
+                  ),
+                ],
+                selected: {_sourceType == 'text' ? 'text' : 'video'},
+                onSelectionChanged: (value) {
+                  setState(() => _sourceType = value.first);
+                },
+              ),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _titleController,
                 decoration: const InputDecoration(
@@ -76,11 +96,33 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
                 },
               ),
               const SizedBox(height: 14),
+              if (isVideo) ...[
+                TextFormField(
+                  controller: _linkController,
+                  decoration: InputDecoration(
+                    labelText: '视频或网页链接',
+                    hintText: '粘贴抖音、B站、小红书或网页分享链接',
+                    prefixIcon: const Icon(Icons.link),
+                    suffixIcon: IconButton(
+                      onPressed: _pasteLink,
+                      icon: const Icon(Icons.content_paste),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (_sourceType != 'text' &&
+                        (value == null || _extractUrl(value).isEmpty)) {
+                      return '请粘贴一个有效链接';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
               TextFormField(
                 controller: _contentController,
                 decoration: const InputDecoration(
                   labelText: '原始内容',
-                  hintText: '粘贴笔记、概念、问题或知识片段',
+                  hintText: '粘贴笔记、分享文案、问题或知识片段',
                   alignLabelWithHint: true,
                   prefixIcon: Icon(Icons.notes),
                 ),
@@ -112,9 +154,7 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
                   return ChoiceChip(
                     label: Text(category),
                     selected: _selectedCategory == category,
-                    onSelected: (_) {
-                      setState(() => _selectedCategory = category);
-                    },
+                    onSelected: (_) => setState(() => _selectedCategory = category),
                   );
                 }).toList(),
               ),
@@ -161,9 +201,7 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
                 max: 5,
                 divisions: 4,
                 label: '$_importance',
-                onChanged: (value) => setState(() {
-                  _importance = value.round();
-                }),
+                onChanged: (value) => setState(() => _importance = value.round()),
               ),
               const SizedBox(height: 12),
               Card(
@@ -193,6 +231,30 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
     );
   }
 
+  Future<void> _pasteLink() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text ?? '';
+    if (text.trim().isEmpty) return;
+    _applyPastedText(text);
+  }
+
+  void _applyPastedText(String text) {
+    final url = _extractUrl(text);
+    setState(() {
+      _contentController.text = text.trim();
+      _summaryController.text = _buildInitialSummary(text);
+      if (url.isNotEmpty) {
+        _linkController.text = url;
+        _sourceType = _looksLikeVideo(url) ? 'video' : 'link';
+        if (_titleController.text.trim().isEmpty) {
+          _titleController.text = _looksLikeVideo(url) ? '视频回忆卡片' : '链接回忆卡片';
+        }
+        if (!_tags.contains('链接')) _tags.add('链接');
+        if (_looksLikeVideo(url) && !_tags.contains('视频')) _tags.add('视频');
+      }
+    });
+  }
+
   void _addTag(String value) {
     final tag = value.trim();
     if (tag.isEmpty || _tags.contains(tag)) return;
@@ -208,9 +270,25 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
     return '${normalized.substring(0, 48)}...';
   }
 
+  String _extractUrl(String text) {
+    final match = RegExp(r'https?://[^\s，。；、]+').firstMatch(text);
+    return match?.group(0) ?? '';
+  }
+
+  bool _looksLikeVideo(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('douyin') ||
+        lower.contains('iesdouyin') ||
+        lower.contains('tiktok') ||
+        lower.contains('bilibili') ||
+        lower.contains('xiaohongshu') ||
+        lower.contains('xhslink');
+  }
+
   Future<void> _saveMemory() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final sourceUrl = _extractUrl(_linkController.text);
     await ref.read(memoryProvider.notifier).addMemory(
           title: _titleController.text,
           content: _contentController.text,
@@ -218,6 +296,8 @@ class _AddMemoryPageState extends ConsumerState<AddMemoryPage> {
           category: _selectedCategory,
           tags: _tags,
           importance: _importance,
+          sourceType: _sourceType,
+          sourceUrl: sourceUrl,
         );
 
     if (!mounted) return;

@@ -33,6 +33,20 @@ class MemoryCardWidget extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (memoryCard.isVideoLike && memoryCard.sourceUrl.isNotEmpty) ...[
+                Container(
+                  height: 140,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.play_circle_fill, color: Colors.white, size: 56),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -72,6 +86,8 @@ class MemoryCardWidget extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _MetaChip(icon: Icons.folder_outlined, label: memoryCard.category),
+                  if (memoryCard.isVideoLike)
+                    const _MetaChip(icon: Icons.play_circle_outline, label: '视频链接'),
                   _MetaChip(
                     icon: Icons.event_available_outlined,
                     label: DateFormat('MM/dd').format(memoryCard.nextReview),
